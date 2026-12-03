@@ -1,0 +1,32 @@
+services:
+  windows:
+    image: docker.io/dockurr/windows:latest
+    container_name: windows-virtual-novnc
+    environment:
+      VERSION: "${WINDOWS_VERSION:-11}"
+      RAM_SIZE: "${RAM_SIZE:-4G}"
+      CPU_CORES: "${CPU_CORES:-4}"
+      DISK_SIZE: "${DISK_SIZE:-64G}"
+      USERNAME: "${WIN_USER:-admin}"
+      PASSWORD: "${WIN_PASS:?WIN_PASS must be set in .env}"
+      LANGUAGE: "${LANGUAGE:-en-US}"
+      REGION: "${REGION:-en-US}"
+      KEYBOARD: "${KEYBOARD:-en-US}"
+      KVM: "${KVM:-Y}"
+      NETWORK: "${NETWORK:-Y}"
+      AUDIO: "${AUDIO:-N}"
+      # Проброс SSH внутрь Windows. В user-mode networking dockur/qemu
+      # создаёт hostfwd для портов из USER_PORTS.
+      USER_PORTS: "${USER_PORTS:-22}"
+    cap_add:
+      - NET_ADMIN
+    ports:
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8006}:8006"
+      - "${RDP_BIND:-127.0.0.1}:${RDP_PORT:-3389}:3389/tcp"
+      - "${RDP_BIND:-127.0.0.1}:${RDP_PORT:-3389}:3389/udp"
+      - "${SSH_BIND:-127.0.0.1}:${SSH_PORT:-2222}:22/tcp"
+    volumes:
+      - ./storage:/storage
+      - ./oem:/oem:ro
+    restart: unless-stopped
+    stop_grace_period: 2m
