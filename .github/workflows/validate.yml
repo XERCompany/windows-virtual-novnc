@@ -1,0 +1,35 @@
+name: validate
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate shell syntax
+        run: |
+          bash -n install.sh
+          bash -n scripts/wvn.sh
+          bash -n scripts/install-linux.sh
+          bash -n scripts/install-macos.sh
+          sh -n scripts/install-openbsd.sh
+
+      - name: Validate Docker Compose configuration
+        run: |
+          docker compose --env-file .env.example -f docker-compose.yml config --quiet
+          docker compose --env-file .env.example -f docker-compose.yml -f docker-compose.kvm.yml config --quiet
+
+      - name: Parse PowerShell scripts
+        run: |
+          docker run --rm -v "$PWD:/work" -w /work mcr.microsoft.com/powershell:latest pwsh -NoProfile -Command '$bad=0; foreach($f in @("scripts/install-windows.ps1","oem/enable-ssh.ps1")) { $errs=$null; $tokens=$null; [System.Management.Automation.Language.Parser]::ParseFile($f,[ref]$tokens,[ref]$errs) > $null; if($errs.Count){$bad=1; $errs | ForEach-Object {"$f`: $($_.ToString())"}}}; exit $bad'
+
+      - name: ShellCheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck
+          shellcheck install.sh scripts/wvn.sh scripts/install-linux.sh scripts/install-macos.sh
+          shellcheck --shell=sh scripts/install-openbsd.sh

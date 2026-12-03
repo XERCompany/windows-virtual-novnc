@@ -1,0 +1,5 @@
+services:
+  windows:
+    devices:
+      - /dev/kvm
+      - /dev/net/tun
