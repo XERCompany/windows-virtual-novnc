@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Универсальный CLI для Windows VM в Docker с web/noVNC, RDP и SSH.
+# Unified CLI for a Windows VM in Docker with web/noVNC, RDP, and SSH.
 
 set -Eeuo pipefail
 
@@ -15,24 +15,24 @@ die() { printf '[x] %s\n' "$*" >&2; exit 1; }
 
 usage() {
   cat <<'EOF'
-Использование:
-  scripts/wvn.sh install   Подготовить .env/SSH-ключ и запустить VM
-  scripts/wvn.sh up        Запустить VM
-  scripts/wvn.sh down      Остановить VM
-  scripts/wvn.sh restart   Перезапустить VM
-  scripts/wvn.sh status    Состояние контейнера
-  scripts/wvn.sh logs      Логи установки/загрузки Windows
-  scripts/wvn.sh open      Открыть web/noVNC
-  scripts/wvn.sh ssh       Подключиться к Windows по SSH
-  scripts/wvn.sh info      Показать адреса и учётные данные
-  scripts/wvn.sh keygen    Создать/обновить SSH-ключ для первой установки
+Usage:
+  scripts/wvn.sh install   Prepare .env/SSH key and start the VM
+  scripts/wvn.sh up        Start the VM
+  scripts/wvn.sh down      Stop the VM
+  scripts/wvn.sh restart   Restart the VM
+  scripts/wvn.sh status    Show container status
+  scripts/wvn.sh logs      Show Windows installation/boot logs
+  scripts/wvn.sh open      Open web/noVNC
+  scripts/wvn.sh ssh       Connect to Windows over SSH
+  scripts/wvn.sh info      Show addresses and credentials
+  scripts/wvn.sh keygen    Create/update the SSH key for first installation
 
-Основные переменные:
+Main variables:
   WINDOWS_VERSION=11 RAM_SIZE=4G CPU_CORES=4 DISK_SIZE=64G
   WEB_PORT=8006 RDP_PORT=3389 SSH_PORT=2222
   KVM=Y|N NETWORK=Y|user SSH_HOST=127.0.0.1
 
-Пример:
+Example:
   WINDOWS_VERSION=11 RAM_SIZE=8G CPU_CORES=6 scripts/wvn.sh install
 EOF
 }
@@ -91,8 +91,8 @@ compose() {
 }
 
 check_docker() {
-  command -v docker >/dev/null 2>&1 || die "Docker CLI не найден. Установите Docker или используйте scripts/install-openbsd.sh с REMOTE_HOST."
-  docker_cmd compose version >/dev/null 2>&1 || die "Docker Compose plugin не найден."
+  command -v docker >/dev/null 2>&1 || die "Docker CLI not found. Install Docker or use scripts/install-openbsd.sh with REMOTE_HOST."
+  docker_cmd compose version >/dev/null 2>&1 || die "Docker Compose plugin not found."
 }
 
 as_root() {
@@ -101,7 +101,7 @@ as_root() {
   elif command -v sudo >/dev/null 2>&1; then
     sudo "$@"
   else
-    die "Нужен root или sudo."
+    die "Root privileges or sudo are required."
   fi
 }
 
@@ -110,14 +110,14 @@ try_install_linux_deps() {
   command -v docker >/dev/null 2>&1 && return 0
 
   if command -v apt-get >/dev/null 2>&1; then
-    log "Устанавливаю Docker через apt..."
+    log "Installing Docker with apt..."
     as_root apt-get update
     if ! as_root apt-get install -y docker.io docker-compose-v2 curl openssl openssh-client xdg-utils; then
       as_root apt-get install -y docker.io docker-compose curl openssl openssh-client xdg-utils
     fi
     as_root systemctl enable --now docker 2>/dev/null || true
   else
-    warn "Автоустановка Docker поддерживается только для apt-based Linux. Установите Docker вручную."
+    warn "Automatic Docker installation is only supported on apt-based Linux. Install Docker manually."
   fi
 }
 
@@ -127,21 +127,21 @@ check_platform() {
   kvm="${KVM:-$(read_env_value KVM)}"
 
   if is_remote_docker; then
-    warn "DOCKER_HOST удалённый: проверки /dev/kvm пропущены, Docker daemon должен быть на Linux/Windows 11 host."
+    warn "Remote DOCKER_HOST: /dev/kvm checks are skipped; the Docker daemon must run on a Linux/Windows 11 host."
     return 0
   fi
 
   case "$os" in
     Linux)
       if [[ "${kvm^^}" != "N" && ! -e /dev/kvm ]]; then
-        die "/dev/kvm не найден. Включите VT-x/AMD-V/nested virtualization или используйте KVM=N (очень медленно)."
+        die "/dev/kvm not found. Enable VT-x/AMD-V/nested virtualization or use KVM=N (very slow)."
       fi
       ;;
     Darwin)
-      warn "Docker Desktop на macOS не даёт KVM. Используйте KVM=N; установка Windows будет примерно в 10 раз медленнее."
+      warn "Docker Desktop on macOS does not provide KVM. Use KVM=N; Windows installation will be about 10 times slower."
       ;;
     OpenBSD)
-      warn "OpenBSD не имеет нативного Docker daemon. Рекомендуется scripts/install-openbsd.sh с REMOTE_HOST=user@linux-host."
+      warn "OpenBSD has no native Docker daemon. Use scripts/install-openbsd.sh with REMOTE_HOST=user@linux-host."
       ;;
   esac
 }
@@ -179,7 +179,7 @@ USER_PORTS=${USER_PORTS:-22}
 AUDIO=${AUDIO:-N}
 EOF
   chmod 600 "$ENV_FILE"
-  log "Создан $ENV_FILE"
+  log "Created $ENV_FILE"
 }
 
 keygen() {
@@ -187,12 +187,12 @@ keygen() {
   chmod 700 "$SSH_KEY_DIR"
   if [[ ! -f "$SSH_KEY" ]]; then
     command -v ssh-keygen >/dev/null 2>&1 || {
-      warn "ssh-keygen не найден; будет доступен только вход по паролю."
+      warn "ssh-keygen not found; only password authentication will be available."
       return 0
     }
     ssh-keygen -t ed25519 -N '' -C "windows-virtual-novnc" -f "$SSH_KEY" >/dev/null
     chmod 600 "$SSH_KEY"
-    log "Создан SSH-ключ $SSH_KEY"
+    log "Created SSH key $SSH_KEY"
   fi
   if [[ -f "$SSH_KEY.pub" ]]; then
     cp "$SSH_KEY.pub" "$OEM_KEY"
@@ -209,13 +209,13 @@ prepare() {
 start_vm() {
   prepare
   check_platform
-  log "Загружаю dockurr/windows и запускаю VM..."
+  log "Pulling dockurr/windows and starting the VM..."
   compose pull
   compose up -d
 }
 
 print_info() {
-  [[ -f "$ENV_FILE" ]] || die ".env не найден. Сначала выполните scripts/wvn.sh install"
+  [[ -f "$ENV_FILE" ]] || die ".env not found. Run scripts/wvn.sh install first"
   local web_bind web_port rdp_port ssh_port ssh_host user pass host
   web_bind="$(read_env_value WEB_BIND)"; web_bind="${web_bind:-127.0.0.1}"
   web_port="$(read_env_value WEB_PORT)"; web_port="${web_port:-8006}"
@@ -229,14 +229,14 @@ print_info() {
 
   cat <<EOF
 
-Доступ:
+Access:
   noVNC/web: http://$host:$web_port
   RDP:       $host:$rdp_port
   SSH:       ssh -i $SSH_KEY -p $ssh_port $user@$ssh_host
-  Логин:     $user
-  Пароль:    $pass
+  Username:  $user
+  Password:  $pass
 
-Логи: scripts/wvn.sh logs
+Logs: scripts/wvn.sh logs
 EOF
 }
 

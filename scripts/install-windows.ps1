@@ -53,7 +53,7 @@ function Ensure-Env {
         "AUDIO=$(if ($env:AUDIO) { $env:AUDIO } else { 'N' })"
     )
     Set-Content -Path $EnvFile -Value $content -Encoding ASCII
-    Write-Log "Создан $EnvFile"
+    Write-Log "Created $EnvFile"
 }
 
 function Ensure-Key {
@@ -62,9 +62,9 @@ function Ensure-Key {
         $sshKeygen = Get-Command ssh-keygen -ErrorAction SilentlyContinue
         if ($sshKeygen) {
             & ssh-keygen -t ed25519 -N '""' -C windows-virtual-novnc -f $SshKey | Out-Null
-            Write-Log "Создан SSH-ключ $SshKey"
+            Write-Log "Created SSH key $SshKey"
         } else {
-            Write-Warn2 'ssh-keygen не найден; будет доступен только вход по паролю.'
+            Write-Warn2 'ssh-keygen not found; only password authentication will be available.'
             return
         }
     }
@@ -86,15 +86,15 @@ function Compose-Args {
 function Invoke-Compose([string[]]$ComposeArgs) {
     $all = @(Compose-Args) + $ComposeArgs
     & docker @all
-    if ($LASTEXITCODE -ne 0) { throw "docker compose завершился с кодом $LASTEXITCODE" }
+    if ($LASTEXITCODE -ne 0) { throw "docker compose failed with exit code $LASTEXITCODE" }
 }
 
 function Assert-Docker {
     if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
-        throw 'Docker CLI не найден. Установите Docker Desktop for Windows 11.'
+        throw 'Docker CLI not found. Install Docker Desktop for Windows 11.'
     }
     docker compose version | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw 'Docker Compose plugin не найден.' }
+    if ($LASTEXITCODE -ne 0) { throw 'Docker Compose plugin not found.' }
 }
 
 function Show-Info {
@@ -107,19 +107,19 @@ function Show-Info {
     $pass = Read-EnvValue WIN_PASS
     $hostPart = if ($webBind -eq '0.0.0.0') { '127.0.0.1' } else { $webBind }
 
-    Write-Host "`nДоступ:"
+    Write-Host "`nAccess:"
     Write-Host "  noVNC/web: http://$hostPart`:$webPort"
     Write-Host "  RDP:       $hostPart`:$rdpPort"
     Write-Host "  SSH:       ssh -i $SshKey -p $sshPort $user@$sshHost"
-    Write-Host "  Логин:     $user"
-    Write-Host "  Пароль:    $pass"
+    Write-Host "  Username:  $user"
+    Write-Host "  Password:  $pass"
 }
 
 function Start-Vm {
     Ensure-Env
     Ensure-Key
     New-Item -ItemType Directory -Force -Path (Join-Path $Root 'storage') | Out-Null
-    Write-Log 'Запускаю Windows VM. Для Windows 11 host нужна nested virtualization.'
+    Write-Log 'Starting Windows VM. Windows 11 host requires nested virtualization.'
     Invoke-Compose @('pull')
     Invoke-Compose @('up','-d')
 }

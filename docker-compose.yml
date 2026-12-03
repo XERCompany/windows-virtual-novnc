@@ -15,8 +15,8 @@ services:
       KVM: "${KVM:-Y}"
       NETWORK: "${NETWORK:-Y}"
       AUDIO: "${AUDIO:-N}"
-      # Проброс SSH внутрь Windows. В user-mode networking dockur/qemu
-      # создаёт hostfwd для портов из USER_PORTS.
+      # Forward SSH into Windows. In user-mode networking, dockur/qemu
+      # creates hostfwd rules for ports listed in USER_PORTS.
       USER_PORTS: "${USER_PORTS:-22}"
     cap_add:
       - NET_ADMIN

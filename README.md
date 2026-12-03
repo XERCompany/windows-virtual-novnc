@@ -2,24 +2,24 @@
 
 Windows virtual machine in Docker with a web/noVNC console, RDP, and SSH access.
 
-Репозиторий использует образ [`dockurr/windows`](https://github.com/dockur/windows): Windows автоматически загружается, устанавливается и запускается в QEMU внутри контейнера. Скрипты проекта добавляют:
+This repository uses the [`dockurr/windows`](https://github.com/dockur/windows) image: Windows is automatically downloaded, installed, and started in QEMU inside a container. The project scripts add:
 
-- web/noVNC-доступ на порту `8006`;
-- RDP на порту `3389`;
-- OpenSSH Server внутри Windows на проброшенном порту `2222`;
-- автоматическую генерацию пароля и SSH-ключа;
-- launcher'ы для Linux, Windows 11, macOS и OpenBSD.
+- web/noVNC access on port `8006`;
+- RDP on port `3389`;
+- OpenSSH Server inside Windows on forwarded port `2222`;
+- automatic Windows password and SSH key generation;
+- launchers for Linux, Windows 11, macOS, and OpenBSD.
 
-## Быстрый старт
+## Quick start
 
-На Unix-хостах можно использовать автовыбор платформы:
+On Unix hosts, use automatic platform detection:
 
 ```bash
 chmod +x install.sh scripts/*.sh
 ./install.sh
 ```
 
-На Windows host используйте `scripts\install-windows.ps1`. Ниже — платформенные варианты и их ограничения.
+On a Windows host, use `scripts\install-windows.ps1`. Platform-specific instructions and limitations are below.
 
 ### Linux / Kali Linux
 
@@ -30,7 +30,7 @@ chmod +x scripts/*.sh
 ./scripts/install-linux.sh
 ```
 
-После запуска:
+After startup:
 
 ```bash
 ./scripts/wvn.sh info
@@ -40,7 +40,7 @@ chmod +x scripts/*.sh
 
 ### Windows 11 host
 
-Требуется Docker Desktop или Podman Desktop на Windows 11 с включённой nested virtualization.
+Docker Desktop or Podman Desktop on Windows 11 with nested virtualization enabled is required.
 
 ```powershell
 git clone https://github.com/XERCompany/windows-virtual-novnc.git
@@ -48,7 +48,7 @@ cd windows-virtual-novnc
 .\scripts\install-windows.ps1 install
 ```
 
-Полезные команды:
+Useful commands:
 
 ```powershell
 .\scripts\install-windows.ps1 logs
@@ -58,55 +58,55 @@ cd windows-virtual-novnc
 
 ### macOS
 
-Docker Desktop на macOS не предоставляет KVM контейнерам. Поэтому launcher включает `KVM=N` — это экспериментальный режим программной эмуляции, примерно в 10 раз медленнее KVM.
+Docker Desktop on macOS does not provide KVM to containers. The launcher therefore enables `KVM=N`, an experimental software-emulation mode that is approximately 10 times slower than KVM.
 
 ```bash
 chmod +x scripts/*.sh
 ./scripts/install-macos.sh
 ```
 
-Для практической работы на macOS лучше использовать удалённый Linux/KVM-хост и SSH-туннели.
+For practical use on macOS, prefer a remote Linux/KVM host and SSH tunnels.
 
 ### OpenBSD
 
-OpenBSD не имеет нативного Docker daemon, поэтому проект запускается на удалённом Linux-хосте с KVM:
+OpenBSD does not have a native Docker daemon, so the project runs on a remote Linux host with KVM:
 
 ```sh
 REMOTE_HOST=user@linux-host sh scripts/install-openbsd.sh
 ```
 
-Скрипт синхронизирует проект на удалённый хост через SSH/rsync или tar и запустит там `./scripts/wvn.sh install`.
+The script synchronizes the project to the remote host through SSH using rsync or tar, then runs `./scripts/wvn.sh install` there.
 
-## Доступ к VM
+## VM access
 
-Значения по умолчанию:
+Defaults:
 
-| Сервис | Адрес |
+| Service | Address |
 |---|---|
 | noVNC/web console | `http://127.0.0.1:8006` |
 | RDP | `127.0.0.1:3389` |
 | SSH | `ssh -i ssh-keys/id_ed25519 -p 2222 admin@127.0.0.1` |
 
-Пароль Windows генерируется при первом запуске и сохраняется в `.env` с правами `600`. Посмотреть все данные можно командой:
+The Windows password is generated on first startup and stored in `.env` with mode `600`. Show all connection details with:
 
 ```bash
 ./scripts/wvn.sh info
 ```
 
-## Как включается SSH в Windows
+## How SSH is enabled in Windows
 
-Во время unattended-установки `dockurr/windows` копирует каталог `oem/` в `C:\OEM` и запускает `install.bat`. Этот скрипт:
+During unattended installation, `dockurr/windows` copies the `oem/` directory to `C:\OEM` and runs `install.bat`. That script:
 
-1. устанавливает Windows capability `OpenSSH.Server`;
-2. включает и запускает службу `sshd`;
-3. создаёт firewall-правило для TCP/22;
-4. добавляет `oem/authorized_key.pub` в `C:\ProgramData\ssh\administrators_authorized_keys`.
+1. installs the `OpenSSH.Server` Windows capability;
+2. enables and starts the `sshd` service;
+3. creates a firewall rule for TCP/22;
+4. adds `oem/authorized_key.pub` to `C:\ProgramData\ssh\administrators_authorized_keys`.
 
-Важно: `authorized_key.pub` должен существовать до первой установки Windows. Launcher создаёт его автоматически. Если Windows уже установлена до добавления нового ключа, новый ключ не попадёт в систему автоматически; используйте пароль или пересоздайте диск VM.
+Important: `authorized_key.pub` must exist before the first Windows installation. The launcher creates it automatically. If Windows was already installed before a new key was added, the new key is not installed automatically; use the password or recreate the VM disk.
 
-## Подключение извне
+## Remote access
 
-По умолчанию noVNC, RDP и SSH привязаны к `127.0.0.1`. Это безопасный вариант. Для удалённого доступа рекомендуется SSH-туннель:
+By default, noVNC, RDP, and SSH are bound to `127.0.0.1`. This is the safe configuration. For remote access, prefer an SSH tunnel:
 
 ```bash
 ssh -L 8006:127.0.0.1:8006 \
@@ -115,23 +115,23 @@ ssh -L 8006:127.0.0.1:8006 \
     user@docker-host
 ```
 
-После этого локально откройте:
+Then open locally:
 
 ```text
 http://127.0.0.1:8006
 ```
 
-Можно открыть сервисы в LAN:
+You can expose the services on the LAN:
 
 ```bash
 WEB_BIND=0.0.0.0 RDP_BIND=0.0.0.0 SSH_BIND=0.0.0.0 ./scripts/install-linux.sh
 ```
 
-Не делайте этого в недоверенной сети без firewall/VPN: web-консоль не имеет отдельной авторизации, а RDP/SSH становятся доступны из сети.
+Do not do this on an untrusted network without a firewall or VPN: the web console has no separate authentication, and RDP/SSH become network-accessible.
 
-## Настройка
+## Configuration
 
-Основные переменные можно передать при первом запуске или изменить в `.env`:
+Variables can be passed during the first startup or changed later in `.env`:
 
 ```bash
 WINDOWS_VERSION=11 \
@@ -144,46 +144,46 @@ SSH_PORT=2222 \
 ./scripts/install-linux.sh
 ```
 
-| Переменная | Назначение | По умолчанию |
+| Variable | Purpose | Default |
 |---|---|---:|
-| `WINDOWS_VERSION` | версия Windows (`11`, `10`, `ltsc11`, `ltsc10`, `2022`, `2019` и др.) | `11` |
-| `RAM_SIZE` | RAM VM | `4G` |
-| `CPU_CORES` | vCPU | `4` |
-| `DISK_SIZE` | размер диска | `64G` |
-| `WIN_USER` | имя пользователя Windows | `admin` |
-| `KVM` | аппаратное ускорение | `Y` на Linux/Windows, `N` на macOS/OpenBSD |
-| `NETWORK` | сеть QEMU; при ошибке NAT используется user-mode fallback | `Y` |
-| `USER_PORTS` | внутренние порты, пробрасываемые в гостя; SSH включён как `22` | `22` |
+| `WINDOWS_VERSION` | Windows version (`11`, `10`, `ltsc11`, `ltsc10`, `2022`, `2019`, etc.) | `11` |
+| `RAM_SIZE` | VM memory | `4G` |
+| `CPU_CORES` | vCPU count | `4` |
+| `DISK_SIZE` | Disk size | `64G` |
+| `WIN_USER` | Windows username | `admin` |
+| `KVM` | Hardware acceleration | `Y` on Linux/Windows, `N` on macOS/OpenBSD |
+| `NETWORK` | QEMU network mode; user-mode fallback is used if NAT fails | `Y` |
+| `USER_PORTS` | Internal ports forwarded to the guest; SSH is enabled as `22` | `22` |
 
-Данные VM хранятся в `storage/`. Удаление этого каталога удаляет установленную Windows.
+VM data is stored in `storage/`. Deleting this directory deletes the installed Windows system.
 
-## Поддерживаемые host-платформы
+## Supported host platforms
 
-| Host | Статус | Примечание |
+| Host | Status | Notes |
 |---|---|---|
-| Linux x86_64 | Полная поддержка | Нужны Docker и `/dev/kvm` |
-| Kali Linux | Полная поддержка | Основной сценарий репозитория |
-| Windows 11 x64 | Поддерживается upstream | Docker Desktop/Podman Desktop + nested virtualization |
-| Windows 10 | Не поддерживается upstream | Docker Desktop не даёт KVM контейнерам |
-| macOS | Экспериментально | Только `KVM=N`, очень медленно; лучше удалённый Linux host |
-| OpenBSD | Через удалённый Linux host | Нативного Docker daemon нет |
+| Linux x86_64 | Full support | Docker and `/dev/kvm` required |
+| Kali Linux | Full support | Primary repository scenario |
+| Windows 11 x64 | Supported upstream | Docker Desktop/Podman Desktop + nested virtualization |
+| Windows 10 | Not supported upstream | Docker Desktop does not provide KVM to containers |
+| macOS | Experimental | `KVM=N` only, very slow; a remote Linux host is recommended |
+| OpenBSD | Through a remote Linux host | No native Docker daemon |
 
-## Безопасность и лицензии
+## Security and licensing
 
-- `.env`, `storage/`, `ssh-keys/` и `oem/authorized_key.pub` не коммитятся.
-- Не публикуйте web/noVNC без защиты сетью.
-- SSH-ключ генерируется без passphrase для автоматизации; храните каталог `ssh-keys/` приватным.
-- Windows требует соответствующей лицензии/активации. Автоматическая загрузка и установка не заменяют лицензию Microsoft.
+- `.env`, `storage/`, `ssh-keys/`, and `oem/authorized_key.pub` are not committed.
+- Do not expose web/noVNC without network protection.
+- The SSH key is generated without a passphrase for automation; keep `ssh-keys/` private.
+- Windows requires an appropriate license/activation. Automatic download and installation do not replace a Microsoft license.
 
-## Управление
+## Management
 
 ```bash
-./scripts/wvn.sh up        # запуск
-./scripts/wvn.sh down      # остановка
-./scripts/wvn.sh restart   # перезапуск
-./scripts/wvn.sh status    # состояние
-./scripts/wvn.sh logs      # логи
-./scripts/wvn.sh open      # открыть noVNC
-./scripts/wvn.sh ssh       # SSH в Windows
-./scripts/wvn.sh info      # адреса и credentials
+./scripts/wvn.sh up        # start
+./scripts/wvn.sh down      # stop
+./scripts/wvn.sh restart   # restart
+./scripts/wvn.sh status    # status
+./scripts/wvn.sh logs      # logs
+./scripts/wvn.sh open      # open noVNC
+./scripts/wvn.sh ssh       # SSH into Windows
+./scripts/wvn.sh info      # addresses and credentials
 ```
