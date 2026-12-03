@@ -50,7 +50,14 @@ function Ensure-Env {
         "KVM=$(if ($env:KVM) { $env:KVM } else { 'Y' })",
         "NETWORK=$(if ($env:NETWORK) { $env:NETWORK } else { 'Y' })",
         "USER_PORTS=$(if ($env:USER_PORTS) { $env:USER_PORTS } else { '22' })",
-        "AUDIO=$(if ($env:AUDIO) { $env:AUDIO } else { 'N' })"
+        "AUDIO=$(if ($env:AUDIO) { $env:AUDIO } else { 'N' })",
+        "GPU=$(if ($env:GPU) { $env:GPU } else { 'N' })",
+        "GPU_TYPE=$(if ($env:GPU_TYPE) { $env:GPU_TYPE } else { 'auto' })",
+        "VGA=$(if ($env:VGA) { $env:VGA } else { 'virtio' })",
+        "RENDERNODE=$(if ($env:RENDERNODE) { $env:RENDERNODE } else { '' })",
+        "VRAM_SIZE=$(if ($env:VRAM_SIZE) { $env:VRAM_SIZE } else { '4G' })",
+        "VGPU=$(if ($env:VGPU) { $env:VGPU } else { 'auto' })",
+        "DEBUG_GPU=$(if ($env:DEBUG_GPU) { $env:DEBUG_GPU } else { 'N' })"
     )
     Set-Content -Path $EnvFile -Value $content -Encoding ASCII
     Write-Log "Created $EnvFile"
@@ -73,12 +80,33 @@ function Ensure-Key {
     }
 }
 
+function Nvidia-Requested {
+    $gpuType = if ($env:GPU_TYPE) { $env:GPU_TYPE } else { Read-EnvValue 'GPU_TYPE' }
+    if (-not $gpuType) { $gpuType = 'auto' }
+    switch -Regex ($gpuType.ToLowerInvariant()) {
+        '^(nvidia|rtx|gtx)$' { return $true }
+        '^(amd|radeon|intel)$' { return $false }
+    }
+    try {
+        return [bool](Get-CimInstance Win32_VideoController -ErrorAction Stop | Where-Object { $_.Name -match 'NVIDIA|RTX|GTX' })
+    } catch {
+        return $false
+    }
+}
+
 function Compose-Args {
     $baseArgs = @('compose','--env-file',$EnvFile,'-f',(Join-Path $Root 'docker-compose.yml'))
     $kvm = Read-EnvValue 'KVM'
     if (-not $kvm) { $kvm = 'Y' }
     if ($kvm.ToUpperInvariant() -eq 'Y') {
         $baseArgs += @('-f',(Join-Path $Root 'docker-compose.kvm.yml'))
+    }
+    $gpu = if ($env:GPU) { $env:GPU } else { Read-EnvValue 'GPU' }
+    if ($gpu -and $gpu.ToUpperInvariant() -eq 'Y') {
+        $baseArgs += @('-f',(Join-Path $Root 'docker-compose.gpu.yml'))
+        if (Nvidia-Requested) {
+            $baseArgs += @('-f',(Join-Path $Root 'docker-compose.nvidia.yml'))
+        }
     }
     return $baseArgs
 }
@@ -120,6 +148,10 @@ function Start-Vm {
     Ensure-Key
     New-Item -ItemType Directory -Force -Path (Join-Path $Root 'storage') | Out-Null
     Write-Log 'Starting Windows VM. Windows 11 host requires nested virtualization.'
+    $gpu = if ($env:GPU) { $env:GPU } else { Read-EnvValue 'GPU' }
+    if ($gpu -and $gpu.ToUpperInvariant() -eq 'Y') {
+        Write-Warn2 'GPU acceleration is experimental and normally requires a Linux host with /dev/dri; Docker Desktop on Windows may not expose a compatible render node.'
+    }
     Invoke-Compose @('pull')
     Invoke-Compose @('up','-d')
 }

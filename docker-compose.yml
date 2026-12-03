@@ -15,6 +15,14 @@ services:
       KVM: "${KVM:-Y}"
       NETWORK: "${NETWORK:-Y}"
       AUDIO: "${AUDIO:-N}"
+      # Hardware rendering. GPU_TYPE is consumed by the launcher scripts;
+      # the other values are passed to dockurr/windows/QEMU.
+      GPU: "${GPU:-N}"
+      VGA: "${VGA:-virtio}"
+      RENDERNODE: "${RENDERNODE:-}"
+      VRAM_SIZE: "${VRAM_SIZE:-4G}"
+      VGPU: "${VGPU:-auto}"
+      DEBUG_GPU: "${DEBUG_GPU:-N}"
       # Forward SSH into Windows. In user-mode networking, dockur/qemu
       # creates hostfwd rules for ports listed in USER_PORTS.
       USER_PORTS: "${USER_PORTS:-22}"

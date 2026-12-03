@@ -31,6 +31,7 @@ Main variables:
   WINDOWS_VERSION=11 RAM_SIZE=4G CPU_CORES=4 DISK_SIZE=64G
   WEB_PORT=8006 RDP_PORT=3389 SSH_PORT=2222
   KVM=Y|N NETWORK=Y|user SSH_HOST=127.0.0.1
+  GPU=Y|N GPU_TYPE=auto|nvidia|rtx|gtx|amd|radeon|intel VGA=virtio|vmvga
 
 Example:
   WINDOWS_VERSION=11 RAM_SIZE=8G CPU_CORES=6 scripts/wvn.sh install
@@ -73,6 +74,31 @@ docker_cmd() {
   fi
 }
 
+gpu_requested() {
+  local gpu
+  gpu="${GPU:-$(read_env_value GPU)}"
+  [[ "${gpu^^}" == "Y" ]]
+}
+
+nvidia_requested() {
+  local gpu_type
+  gpu_type="${GPU_TYPE:-$(read_env_value GPU_TYPE)}"
+  gpu_type="${gpu_type,,}"
+
+  case "$gpu_type" in
+    nvidia|rtx|gtx) return 0 ;;
+    amd|radeon|intel) return 1 ;;
+  esac
+
+  if command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi >/dev/null 2>&1; then
+    return 0
+  fi
+  if command -v lspci >/dev/null 2>&1 && grep -qi nvidia <<< "$(lspci 2>/dev/null)"; then
+    return 0
+  fi
+  return 1
+}
+
 compose_args() {
   local kvm
   kvm="${KVM:-$(read_env_value KVM)}"
@@ -80,6 +106,12 @@ compose_args() {
   printf '%s\n' -f "$ROOT/docker-compose.yml"
   if [[ "${kvm^^}" == "Y" ]]; then
     printf '%s\n' -f "$ROOT/docker-compose.kvm.yml"
+  fi
+  if gpu_requested; then
+    printf '%s\n' -f "$ROOT/docker-compose.gpu.yml"
+    if nvidia_requested; then
+      printf '%s\n' -f "$ROOT/docker-compose.nvidia.yml"
+    fi
   fi
 }
 
@@ -122,12 +154,13 @@ try_install_linux_deps() {
 }
 
 check_platform() {
-  local os kvm
+  local os kvm gpu
   os="$(os_name)"
   kvm="${KVM:-$(read_env_value KVM)}"
+  gpu="${GPU:-$(read_env_value GPU)}"
 
   if is_remote_docker; then
-    warn "Remote DOCKER_HOST: /dev/kvm checks are skipped; the Docker daemon must run on a Linux/Windows 11 host."
+    warn "Remote DOCKER_HOST: /dev/kvm and GPU checks are skipped; validate GPU requirements on the Docker host."
     return 0
   fi
 
@@ -144,6 +177,12 @@ check_platform() {
       warn "OpenBSD has no native Docker daemon. Use scripts/install-openbsd.sh with REMOTE_HOST=user@linux-host."
       ;;
   esac
+
+  if [[ "${gpu^^}" == "Y" ]]; then
+    [[ "$os" == "Linux" ]] || die "GPU acceleration is supported only on a Linux host with /dev/dri and Vulkan."
+    [[ -d /dev/dri ]] || die "GPU=Y requires /dev/dri on the host. Check the GPU driver and NVIDIA/AMD kernel modules."
+    warn "GPU acceleration is experimental. NVIDIA RTX/GTX requires NVIDIA Container Toolkit; AMD Radeon requires Mesa/RADV."
+  fi
 }
 
 write_env() {
@@ -177,6 +216,13 @@ KVM=${KVM:-$kvm_default}
 NETWORK=${NETWORK:-Y}
 USER_PORTS=${USER_PORTS:-22}
 AUDIO=${AUDIO:-N}
+GPU=${GPU:-N}
+GPU_TYPE=${GPU_TYPE:-auto}
+VGA=${VGA:-virtio}
+RENDERNODE=${RENDERNODE:-}
+VRAM_SIZE=${VRAM_SIZE:-4G}
+VGPU=${VGPU:-auto}
+DEBUG_GPU=${DEBUG_GPU:-N}
 EOF
   chmod 600 "$ENV_FILE"
   log "Created $ENV_FILE"

@@ -22,6 +22,8 @@ jobs:
         run: |
           docker compose --env-file .env.example -f docker-compose.yml config --quiet
           docker compose --env-file .env.example -f docker-compose.yml -f docker-compose.kvm.yml config --quiet
+          docker compose --env-file .env.example -f docker-compose.yml -f docker-compose.gpu.yml config --quiet
+          docker compose --env-file .env.example -f docker-compose.yml -f docker-compose.gpu.yml -f docker-compose.nvidia.yml config --quiet
 
       - name: Parse PowerShell scripts
         run: |

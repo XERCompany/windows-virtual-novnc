@@ -157,6 +157,75 @@ SSH_PORT=2222 \
 
 VM data is stored in `storage/`. Deleting this directory deletes the installed Windows system.
 
+## GPU acceleration: Vulkan, NVIDIA RTX/GTX, AMD Radeon
+
+GPU acceleration is experimental and uses the host GPU through Vulkan. It is **not** VFIO/PCI passthrough: the physical RTX/GTX/Radeon device is not moved into the Windows guest. Instead, `dockurr/windows` uses QEMU hardware rendering with the host Vulkan driver.
+
+Supported host GPU paths:
+
+| GPU | Requirements |
+|---|---|
+| NVIDIA RTX/GTX | Proprietary NVIDIA driver 570.86 or newer, `nvidia-drm` modeset enabled, NVIDIA Container Toolkit, Vulkan ICD visible in Docker |
+| AMD Radeon | AMDGPU kernel driver, Mesa RADV Vulkan driver, `/dev/dri` render node |
+| Intel | Recent Intel GPU, Mesa ANV Vulkan driver, `/dev/dri` render node |
+
+Additional requirements for the default VirtIO/Venus mode:
+
+- Linux x86_64 host;
+- Linux kernel 6.13 or newer for virtio-gpu host blobs;
+- `/dev/kvm` for practical performance;
+- `/dev/dri` with a usable `renderD*` node;
+- Vulkan support on the host GPU.
+
+Enable GPU acceleration at first startup:
+
+```bash
+GPU=Y GPU_TYPE=auto ./scripts/install-linux.sh
+```
+
+Or force a vendor/family:
+
+```bash
+GPU=Y GPU_TYPE=nvidia ./scripts/install-linux.sh   # NVIDIA, RTX, GTX
+GPU=Y GPU_TYPE=amd ./scripts/install-linux.sh      # AMD Radeon
+GPU=Y GPU_TYPE=intel ./scripts/install-linux.sh    # Intel
+```
+
+Accepted `GPU_TYPE` values are `auto`, `nvidia`, `rtx`, `gtx`, `amd`, `radeon`, and `intel`. The launcher adds `docker-compose.gpu.yml` when `GPU=Y`; for NVIDIA it also adds `docker-compose.nvidia.yml` so Docker uses NVIDIA Container Toolkit.
+
+Useful GPU settings:
+
+```bash
+GPU=Y \
+GPU_TYPE=nvidia \
+VGA=virtio \
+VRAM_SIZE=4G \
+RENDERNODE=/dev/dri/renderD128 \
+./scripts/install-linux.sh
+```
+
+| Variable | Purpose | Default |
+|---|---|---:|
+| `GPU` | Enable hardware rendering | `N` |
+| `GPU_TYPE` | GPU vendor/family used by the launcher | `auto` |
+| `VGA` | QEMU display adapter: `virtio` for Venus or `vmvga` for the VMware/DXVK path | `virtio` |
+| `RENDERNODE` | Optional explicit DRM render node | auto-detect |
+| `VRAM_SIZE` | VirtIO GPU memory budget; power-of-two size | `4G` |
+| `VGPU` | Optional VMVGA vGPU profile; `auto` means no explicit profile | `auto` |
+| `DEBUG_GPU` | Enable verbose GPU debugging | `N` |
+
+### VMVGA/DXVK mode
+
+The default `VGA=virtio` mode uses VirtIO GPU with Venus/Vulkan. An alternative experimental mode is VMware SVGA (`vmvga`), which uses DXVK translation to host Vulkan:
+
+```bash
+GPU=Y VGA=vmvga ./scripts/install-linux.sh
+```
+
+VMVGA mode requires Vulkan 1.3 or newer. If startup fails, run with `DEBUG_GPU=Y` and inspect `./scripts/wvn.sh logs`.
+
+GPU acceleration is currently practical only on a Linux host. Docker Desktop on macOS and Windows does not expose the same Linux `/dev/dri`/Vulkan device model. OpenBSD should use the remote Linux host launcher.
+
 ## Supported host platforms
 
 | Host | Status | Notes |
